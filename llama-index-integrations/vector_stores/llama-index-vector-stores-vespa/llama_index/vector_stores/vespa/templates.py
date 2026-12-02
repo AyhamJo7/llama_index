@@ -81,13 +81,13 @@ hybrid_template = ApplicationPackage(
                 Parameter(
                     "transformer-model",
                     {
-                        "url": "https://github.com/vespa-engine/sample-apps/raw/master/simple-semantic-search/model/e5-small-v2-int8.onnx"
+                        "url": "https://data.vespa-cloud.com/sample-apps-data/e5-small-v2-int8/e5-small-v2-int8.onnx"
                     },
                 ),
                 Parameter(
                     "tokenizer-model",
                     {
-                        "url": "https://raw.githubusercontent.com/vespa-engine/sample-apps/master/simple-semantic-search/model/tokenizer.json"
+                        "url": "https://data.vespa-cloud.com/sample-apps-data/e5-small-v2-int8/tokenizer.json"
                     },
                 ),
             ],
