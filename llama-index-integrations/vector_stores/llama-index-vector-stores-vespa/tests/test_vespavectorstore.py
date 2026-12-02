@@ -1,4 +1,5 @@
-import asyncio
+import uuid
+
 import pytest
 
 from llama_index.core.schema import TextNode
@@ -150,10 +151,17 @@ def test_delete_node(vespa_app, added_node_ids):
 
 @pytest.mark.skipif(not docker_available, reason="Docker not available")
 @pytest.mark.asyncio
-async def test_async_add_and_query(vespa_app, nodes):
-    # Testing async add and query
-    await asyncio.gather(*[vespa_app.async_add(nodes)])
-    query = VectorStoreQuery(query_str="Harry Potter", similarity_top_k=1)
+async def test_async_add_and_query(vespa_app):
+    # A token only this run writes, so the query proves the async write happened,
+    # also when the Vespa container is reused
+    token = f"token{uuid.uuid4().hex}"
+    node = TextNode(text=f"{token} zeppelins over Reykjavik")
+    await vespa_app.async_add([node])
+    query = VectorStoreQuery(
+        query_str=token,
+        mode=VectorStoreQueryMode.TEXT_SEARCH,
+        similarity_top_k=1,
+    )
     result = await vespa_app.aquery(query)
     assert len(result.nodes) == 1
-    assert result.nodes[0].node_id == "7"
+    assert result.nodes[0].node_id == node.node_id

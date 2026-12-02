@@ -307,24 +307,31 @@ class VespaVectorStore(BasePydanticVectorStore):
         async with self._app.asyncio(
             connections=max_connections, total_timeout=total_timeout
         ) as async_app:
-            tasks = []
-            for doc in data_to_insert:
-                async with semaphore:
-                    task = asyncio.create_task(
-                        async_app.feed_data_point(
-                            data_id=doc["id"],
-                            fields=doc["fields"],
-                            schema=schema or self.default_schema_name,
-                            namespace=self.namespace,
-                            timeout=10,
-                        )
-                    )
-                    tasks.append(task)
 
-            results = await asyncio.wait(tasks, return_when=asyncio.ALL_COMPLETED)
+            async def feed(doc: dict) -> None:
+                async with semaphore:
+                    response = await async_app.feed_data_point(
+                        data_id=doc["id"],
+                        fields=doc["fields"],
+                        schema=schema or self.default_schema_name,
+                        namespace=self.namespace,
+                        timeout=10,
+                    )
+                if callback is not None:
+                    # As in `add`, a failing callback does not fail the feed.
+                    try:
+                        callback(response, doc["id"])
+                    except Exception:
+                        logger.exception(f"Callback failed for document {doc['id']}")
+
+            # Let every feed settle before raising, so the session is not
+            # closed under requests that are still in flight.
+            results = await asyncio.gather(
+                *(feed(doc) for doc in data_to_insert), return_exceptions=True
+            )
             for result in results:
-                if result.exception():
-                    raise result.exception
+                if isinstance(result, BaseException):
+                    raise result
         return ids
 
     def delete(
